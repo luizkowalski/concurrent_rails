@@ -56,39 +56,5 @@ module ConcurrentRails
         ActiveSupport::IsolatedExecutionState[ISOLATION_KEY] = previous
       end
     end
-
-    module TestingFuture
-      def future(*args, &)
-        if ConcurrentRails::Testing.immediate?
-          future_on(:immediate, *args, &)
-        elsif ConcurrentRails::Testing.fake?
-          yield(*args)
-        else
-          super
-        end
-      end
-
-      def delay(*args, &)
-        if ConcurrentRails::Testing.immediate?
-          delay_on(:immediate, *args, &)
-        elsif ConcurrentRails::Testing.fake?
-          yield(*args)
-        else
-          super
-        end
-      end
-
-      def schedule(delay, *args, &)
-        if ConcurrentRails::Testing.immediate?
-          schedule_on(:immediate, delay, *args, &)
-        elsif ConcurrentRails::Testing.fake?
-          yield(*args)
-        else
-          super
-        end
-      end
-    end
-
-    ConcurrentRails::Promises.singleton_class.prepend(TestingFuture)
   end
 end

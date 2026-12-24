@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Read results without starting a Rails executor on the caller. Add timed `reason`, `result` and `wait!`.
+- **Breaking**. Observer callbacks now report `StandardError` and `ScriptError` through `Rails.error` instead of propagating it. Use `then` or `chain` when an error must reject a stage.
+- **Testing change**. Immediate scheduling skips the timer. Default combinators and settled factories also honor immediate mode. Fake mode accepts raw values in combinators.
+- Add `rescue`, `flat`, `any_fulfilled_future` and executor selection for combinators. Empty races and missing task blocks fail at registration.
+
 - Made the gem's own code and load path Ractor-safe by eager-loading its constants without Zeitwerk and replacing Proc-backed generated methods
 - `ConcurrentRails::Testing` bang modes are now scoped to the current Ractor while remaining shared by threads within that Ractor
 
@@ -21,7 +26,7 @@
 - Added `zip` and `any_resolved_future` combinators to `ConcurrentRails::Promises`
 - Added `fulfilled_future` and `rejected_future` factory methods to `ConcurrentRails::Promises`
 - Added `schedule` and `schedule_on` for timed future execution
-- Removed `permit_concurrent_loads` — it has been a no-op since Zeitwerk became the default autoloader
+- Removed `permit_concurrent_loads`. Rails 8.0 yields to compatible loads, while Rails 8.1 makes this method a no-op.
 - Fixed `ConcurrentRails::Testing` block forms (`immediate {}`, `fake {}`, `real {}`) incorrectly resetting `execution_mode` to the symbol `:real` instead of the string `"real"`, causing `real?` to always return `false` after a scoped block
 
 ## 0.7.1
