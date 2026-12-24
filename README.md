@@ -8,7 +8,7 @@ ConcurrentRails runs [concurrent-ruby promises](https://ruby-concurrency.github.
 
 ## Usage
 
-This guide covers the development branch. See the [changelog](CHANGELOG.md) for changes since 0.9.0.
+ConcurrentRails 0.10.0 requires Ruby 3.3 or later and Rails 8.0 or later. See the [upgrade notes](CHANGELOG.md#upgrading-from-090) for changes since 0.9.0.
 
 ### Promises
 
@@ -22,6 +22,8 @@ tripled = promise.then { |value| value * 3 }
 doubled.value!(1, :timeout)
 tripled.value!(1, :timeout)
 ```
+
+In `value!(1, :timeout)`, `1` is the number of seconds to wait and `:timeout` is the value returned if the wait expires. If the promise finishes in time, `value!` returns its value or raises its error.
 
 `then` runs on success, `rescue` runs on rejection and `chain` receives the outcome in either case as `|fulfilled, value, reason|`. Each returns a new promise on the original executor. A raised error rejects that new promise. Use `flat` to follow one nested future without blocking a worker. A different value, including a zipped array, rejects the new promise with `TypeError`.
 
@@ -142,7 +144,7 @@ end
 Add this line to your application's Gemfile:
 
 ```ruby
-gem 'concurrent_rails', '~> 0.9'
+gem 'concurrent_rails', '~> 0.10.0'
 ```
 
 And then execute:

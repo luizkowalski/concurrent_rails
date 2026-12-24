@@ -1,14 +1,26 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
-- Read results without starting a Rails executor on the caller. Add timed `reason`, `result` and `wait!`.
-- **Breaking**. Observer callbacks now report `StandardError` and `ScriptError` through `Rails.error` instead of propagating it. Use `then` or `chain` when an error must reject a stage.
-- **Testing change**. Immediate scheduling skips the timer. Default combinators and settled factories also honor immediate mode. Fake mode accepts raw values in combinators.
-- Add `rescue`, `flat`, `any_fulfilled_future` and executor selection for combinators. Empty races and missing task blocks fail at registration.
+### Upgrading from 0.9.0
 
-- Made the gem's own code and load path Ractor-safe by eager-loading its constants without Zeitwerk and replacing Proc-backed generated methods
-- `ConcurrentRails::Testing` bang modes are now scoped to the current Ractor while remaining shared by threads within that Ractor
+- **Rails 8.0 or later is required.** Rails 7.2 support ended. The minimum Ruby version remains 3.3.
+- **Observer errors now go to `Rails.error`.** Callbacks report `StandardError` and `ScriptError` with source `concurrent_rails.callback`. This keeps a failing observer from leaving other branches pending. If the caller needs to see a failure, use `then` or `chain` and call `value!` on the returned promise.
+- **Immediate scheduling skips the timer.** In `Testing.immediate`, `schedule` runs inline and passes its arguments to the block. Use `Testing.real` to test timing.
+- Missing task blocks and races with no inputs now fail at registration.
+
+### Promises
+
+- Reading a settled promise with `value`, `value!` or `wait` no longer starts a Rails execution that can clear the caller's `Current` attributes or release its database connection.
+- `reason` now accepts a timeout and fallback. `result` returns the full outcome. `wait!` raises on rejection.
+- `rescue` recovers from a rejected stage. `flat` follows one nested future without blocking a worker.
+- `any_fulfilled_future` waits for the first success. `zip` and both race methods accept `executor:` for subsequent stages.
+
+### Testing and loading
+
+- Combinators and settled factories use the inline executor in immediate and fake modes unless you specify an executor. Fake mode also accepts raw values as fulfilled inputs to combinators.
+- `Testing.immediate!`, `fake!` and `real!` now set defaults shared by threads in the current Ractor only.
+- The gem now uses `require_relative` to load its constants and drops its direct Zeitwerk dependency. Fake tasks can run in a secondary Ractor. Real futures still depend on concurrent-ruby's Ractor support.
 
 ## 0.9.0
 
