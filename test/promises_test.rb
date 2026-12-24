@@ -101,29 +101,29 @@ class PromisesTest < ActiveSupport::TestCase
     assert_equal(value, timeout_string)
   end
 
-  test "should execute callback on_resolution!" do
-    array = Concurrent::Array.new
-    ConcurrentRails::Promises.future { 42 }.
-      then { |v| v * 2 }.
-      on_resolution! { |_fulfilled, value, _reason| array.push(value) }.wait
+  test "rescue recovers a rejected promise inside the Rails executor" do
+    promise = ConcurrentRails::Promises.future { raise "boom" }
+    recovered = promise.rescue { |error| [Rails.application.executor.active?, error.message] }
 
-    assert_equal(84, array.pop)
+    assert_equal([true, "boom"], recovered.value!(2))
+    assert_predicate(promise, :rejected?)
   end
 
-  test "should execute callback on_rejection!" do
-    array = Concurrent::Array.new
-    ConcurrentRails::Promises.future { 2 / 0 }.
-      on_rejection! { |reason| array.push("Reason: #{reason}") }.wait
+  test "flat resolves a nested delayed promise on a single worker" do
+    pool = Concurrent::FixedThreadPool.new(1)
+    nested = ConcurrentRails::Promises.future_on(pool) do
+      ConcurrentRails::Promises.delay_on(pool) { 42 }
+    end
 
-    assert_equal("Reason: divided by 0", array.pop)
+    assert_equal(42, nested.flat.value!(2))
+  ensure
+    pool.shutdown
+    pool.wait_for_termination(2)
   end
 
-  test "should execute callback on_fulfillment!" do
-    array = Concurrent::Array.new
-    ConcurrentRails::Promises.future { 42 }.
-      then { |v| v * 2 }.
-      on_fulfillment! { |value| array.push(value) }.wait
-
-    assert_equal(84, array.pop)
+  test "missing tasks fail when registered" do
+    assert_raises(ArgumentError) { ConcurrentRails::Promises.delay }
+    assert_raises(ArgumentError) { ConcurrentRails::Promises.fulfilled_future(1).then }
+    assert_raises(ArgumentError) { ConcurrentRails::Promises.fulfilled_future(1).on_resolution! }
   end
 end

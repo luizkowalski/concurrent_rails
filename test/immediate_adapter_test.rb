@@ -68,4 +68,49 @@ class ImmediateAdapterTest < ActiveSupport::TestCase
   ensure
     ConcurrentRails::Testing.real!
   end
+
+  test "immediate scheduling skips the timer and passes arguments on the caller thread" do
+    result = ConcurrentRails::Testing.immediate do
+      ConcurrentRails::Promises.schedule(60, 42) { |value| [Thread.current, value] }
+    end
+
+    assert_equal([Thread.current, 42], result.value!(0))
+  end
+
+  test "immediate mode keeps continuations on the caller after combining inline promises" do
+    ConcurrentRails::Testing.immediate do
+      input = ConcurrentRails::Promises.future { 42 }
+      combined = [
+        ConcurrentRails::Promises.zip(input),
+        ConcurrentRails::Promises.any_resolved_future(input),
+        ConcurrentRails::Promises.any_fulfilled_future(input),
+        ConcurrentRails::Promises.fulfilled_future(42),
+        ConcurrentRails::Promises.rejected_future(RuntimeError.new)
+      ]
+
+      combined.each do |promise|
+        assert_same(Thread.current, promise.chain { Thread.current }.value!(2))
+      end
+    end
+  end
+
+  test "fake inputs combine with real promises without discarding rejections" do
+    ConcurrentRails::Testing.fake do
+      input = ConcurrentRails::Promises.future { 42 }
+      failed = ConcurrentRails::Promises.rejected_future(RuntimeError.new)
+      raw = Concurrent::Promises.fulfilled_future(1)
+
+      assert_equal([42, 1], ConcurrentRails::Promises.zip(input, raw).value!(0))
+      assert_predicate(ConcurrentRails::Promises.any_resolved_future(failed, input), :rejected?)
+      assert_equal(42, ConcurrentRails::Promises.any_fulfilled_future(failed, input).value!(0))
+    end
+  end
+
+  test "an explicit executor takes precedence over immediate mode" do
+    ConcurrentRails::Testing.immediate do
+      promise = ConcurrentRails::Promises.future_on(:io) { Thread.current }
+
+      refute_same(Thread.current, promise.value!(2, Thread.current))
+    end
+  end
 end
